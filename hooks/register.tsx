@@ -574,7 +574,14 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('turn.complete', ($, e, next) => {
-    if (e.agentId !== undefined) return next(e)
+    if (e.agentId !== undefined) {
+      // A forked skill's agent sends no notification: the end of its turn is the only sign it is done.
+      if (adopted.delete(e.agentId)) {
+        backgrounds.delete(e.agentId)
+        refresh($)
+      }
+      return next(e)
+    }
     isTurn = false
     isIdle = true
     last = undefined

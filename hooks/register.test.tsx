@@ -1184,6 +1184,38 @@ test('an agent the session continues has an entry of its own, which its notifica
   expect(drawn).not.toContain('⏳')
 })
 
+test("a forked skill's agent leaves the line when its turn completes, with no notification to wait for", async ($, on) => {
+  const nextFrame = frames(on)
+  let drawn = ''
+  on('ui.render', ($, e) => {
+    drawn = String(e.props.message)
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  on('turn.step', async function* (_, e) {
+    return yield* toolRequest(e, 'Bash', '{"description":"list files"}')
+  })
+  on('tool.call', async () => {
+    await gate
+    return { result: {} }
+  })
+  on('turn.complete', () => ({ text: '' }))
+
+  const skill = $.tool.call({ tool: 'Skill', skill: 'quick-review', tool_use_id: 'toolu_sk' })
+  await pause()
+  await drain($.turn.step({ turnId: 'fork-t', index: 0, model: 'm', messageCount: 1, agentId: 'fork1' }))
+  await $.turn.complete({ reason: 'answer', answer: '', durationMs: 1, isAborted: false, turnId: 'fork-t', agentId: 'fork1' } as never)
+  release()
+  await skill
+
+  await nextFrame()
+  const ui = await $.ui.mount(SPINNER)
+  await ui.unmount()
+  expect(drawn).not.toContain('Agent')
+})
+
 test('the agents of a workflow are not given entries of their own', async ($, on) => {
   const nextFrame = frames(on)
   let drawn = ''
