@@ -21,7 +21,7 @@ background task or subagent call without opening the full transcript.
 </p>
 
 **Token-free.** It makes no model calls and passes every prompt, tool call and response through unchanged: nothing is
-added to the context and none of your usage is spent. Its token counts come from usage the engine already reports.
+added to the context and none of your usage is spent.
 
 **Status line.** One entry for every running call and background task, latest start first, while something runs or has
 just run: `🦉 Bash 12s · <description or command> ⏳ Agent 5m 40s · <description>`. The last finished call stays as `✓ …
@@ -47,17 +47,17 @@ ticks.
 - Times count to the tick, so they move together. A time rounds up to the whole second and drops its zero parts (`59s`,
   `2m 31s`, `1h`, `1h 2m 46s`); hours of 995 or more round like a count and stand alone (`5.1kh`).
 - When the work ends the line clears at the next tick, up to a second later.
-- Only whether the terminal's status line may show it skips the tick: it hides when a turn starts and returns when it
-  ends, so the list is never drawn twice.
+- Another change that does not wait for the tick: on the terminal the status line hides when a turn starts and returns
+  when it ends, so the list is never drawn twice.
 
 **The owl.** On the terminal a `🦉`, the owl of the logo, starts every entry, as a channel's on-screen logo marks its
 broadcast. It replaces the `▶` of a running entry, the `│` between entries and the `▸` before an agent's latest tool, so
 several running entries show several owls (`🦉 Bash 12s · build 🦉 Bash 12s · test`). A finished entry keeps its `✓` after
 the owl; a background entry starts with its own `⏳` and no owl (`🦉 Bash 12s · build ⏳ Agent 5m 40s · digest`). After the
-engine's own word or the compaction text the owl follows that text, and in the compaction text it replaces the dot. What
-an entry says, a summary ending in an emoji included, makes no difference. VS Code starts each entry with its state
-emoji instead, so it has no owl. The owl is on by default; the *Show the owl* option turns it off and restores `│`, `▶`
-and the dot (see [Configure](#configure)).
+engine's own word or the compaction text the owl follows that text, and in the compaction text it replaces the dot. The
+owl follows the entry's kind, never its text: a summary that ends in an emoji changes nothing. VS Code starts each entry
+with its state emoji instead, so it has no owl. The owl is on by default; the *Show the owl* option turns it off and
+restores `│`, `▶` and the dot (see [Configure](#configure)).
 
 **Token counts**, in the status line and the spinner, come from usage the engine already reports.
 
@@ -65,9 +65,9 @@ and the dot (see [Configure](#configure)).
   (`⏳ Agent 5m 40s · <description> Σ39k`).
 - Any other call shows after `↓` the output tokens of the request that issued it, thinking and text included, the same
   on every call that request issued (`🦉 Bash 12s · <command> ↓1.5k`). A call a plugin raised, not the model, shows none.
-- Every count, the tool count included, is rounded to the nearest and shows at most two non-zero digits, with `k`, `M`,
-  `B` or `T` from a thousand (`300`, `1.5k`, `39k`, `1.2M`, `1.5B`). Three digits show only from 100 to 994 in a unit
-  (`151k`, `994k`), so 995,000 reads `1M`.
+- Every count, the tool count included, is rounded to the nearest, with `k`, `M`, `B` or `T` from a thousand. Below
+  100 in its unit it shows at most two digits (`7`, `1.5k`, `39k`, `1.2M`, `1.5B`); from 100 to 994 it shows three
+  (`300`, `151k`, `994k`), so 995,000 reads `1M`.
 
 **Agent progress.** An Agent entry shows how many tools its subagent has called and the last one after `▸` (the owl
 replaces it on the terminal; VS Code and the owl off keep it): `⏳ Agent 5m 40s · 50 tools · <description> 🦉
@@ -80,15 +80,23 @@ Bash: <description> Σ39k`.
   call made inside a subagent shows only there, not as an entry.
 - A tool the API runs inside a request (the advisor) raises no call: once its request has ended it shows as the call
   that just finished (`✓ Advisor done 3s ago · took 47s`; with several, the last). While it runs nothing shows it.
-- An agent continued with `SendMessage` has no Agent call, so it gets its own entry while it works, like a background
-  agent. Its notification clears it, as do three minutes without a sign of life.
-- A workflow's agents keep showing their calls one by one.
+- An agent with no Agent call of its own (one continued with `SendMessage`, or a forked skill's) gets its own entry
+  while it works, like a background agent. The end of its turn clears it, as do its notification and three minutes
+  without a sign of life.
+- A workflow's agents keep showing their calls one by one, each labelled with `(subagent)` (`Bash (subagent)`, `BASH
+  (SUBAGENT)` in VS Code).
 
 **Compaction** shows as `Compacting conversation 🦉 12s` at the start of the spinner line (`Compacting conversation ·
-12s` with the owl off, and in VS Code) and in the status line when no turn is running (`/compact`). Chyron reads it from
-the `compact` command and from the spinner text the engine draws during a compaction.
+12s` with the owl off; `🟠 Compacting conversation · 12s` in VS Code) and in the status line when no turn is running
+(`/compact`). Chyron reads it from the `compact` command and from the spinner text the engine draws during a compaction.
 
 **Checked** in the VS Code extension panel. Other surfaces are untested.
+
+## Requirements
+
+- Claude Code with mods (plugin modules), an early-access feature whose interface can change between releases. CI
+  tests Chyron on 2.1.325.
+- Linux or Windows; CI runs on both. Nothing else to install: Chyron runs inside Claude Code.
 
 ## Install
 
@@ -106,7 +114,7 @@ claude plugin install chyron --marketplace carlocontaldi/claude-chyron
 
 ## Configure
 
-One option, *Show the owl*, on by default. Change it from a shell; it applies after a restart:
+One option, *Show the owl* (`show_owl`), on by default. Change it from a shell; it applies after a restart:
 
 ```
 claude plugin configure chyron@claude-chyron          # shows which are set
@@ -135,7 +143,7 @@ tsc -p .
 ## Limits
 
 - `Stop` and `SubagentStop` are not delivered to mods in the VS Code panel, so the mod tracks background work from tool
-  calls and task notifications instead.
+  calls, task notifications and a subagent's turn end instead.
 - Chyron does not hook `session.compact`: on a machine with managed settings, or a Team or Enterprise plan, Claude
   Code's built-in `cc-plugin-sec-default` runs before every mod and keeps that event from reaching it. A compaction no
   `/compact` started shows only while the spinner is drawn, because its text is the only sign of it.
